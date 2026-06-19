@@ -86,6 +86,33 @@ def create_overdue_reminders(channel=Reminder.SMS):
     return reminders
 
 
+def collection_rate_trend(period_count=6):
+    periods = (
+        Bill.objects.exclude(status=Bill.CANCELLED)
+        .values_list("period", flat=True)
+        .distinct()
+        .order_by("-period")[:period_count]
+    )
+    periods = list(periods)[::-1]
+
+    trend = []
+    for period in periods:
+        period_bills = Bill.objects.filter(period=period).exclude(status=Bill.CANCELLED)
+        receivable = period_bills.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
+        paid = period_bills.filter(status=Bill.PAID).aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
+        rate = (paid / receivable * 100) if receivable > 0 else Decimal("0.00")
+        trend.append(
+            {
+                "period": period,
+                "receivable": float(receivable),
+                "paid": float(paid),
+                "rate": float(rate.quantize(Decimal("0.01"))),
+            }
+        )
+
+    return trend
+
+
 def dashboard_stats():
     today = timezone.localdate()
     Bill.objects.filter(status=Bill.UNPAID, due_date__lt=today).update(status=Bill.OVERDUE)

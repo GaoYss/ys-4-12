@@ -45,8 +45,12 @@
 
       <div class="panel-head section-gap">
         <h2>账单列表</h2>
+        <div class="toolbar">
+          <input v-model="filterPeriod" placeholder="输入账期筛选，如：2026-06" @input="filterBills" />
+          <button v-if="filterPeriod" @click="clearFilter">清除筛选</button>
+        </div>
       </div>
-      <DataTable :columns="billColumns" :rows="bills">
+      <DataTable :columns="billColumns" :rows="filteredBills">
         <template #cell-status="{ row }"><StatusBadge :status="row.status" /></template>
         <template #cell-amount="{ row }">¥{{ Number(row.amount).toFixed(2) }}</template>
       </DataTable>
@@ -55,14 +59,19 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { propertyApi } from "../api/property";
 import DataTable from "../components/DataTable.vue";
 import StatusBadge from "../components/StatusBadge.vue";
 
+const route = useRoute();
+const router = useRouter();
+
 const feeTypes = ref([]);
 const bills = ref([]);
 const message = ref("");
+const filterPeriod = ref("");
 const feeForm = reactive({ name: "", billing_method: "fixed", amount: 0, cycle: "monthly" });
 const generateForm = reactive({ fee_type: "", period: "2026-06", due_date: "2026-06-30" });
 const feeColumns = [
@@ -81,6 +90,28 @@ const billColumns = [
   { key: "status", label: "状态" }
 ];
 
+const filteredBills = computed(() => {
+  if (!filterPeriod.value) {
+    return bills.value;
+  }
+  return bills.value.filter((bill) => bill.period.includes(filterPeriod.value));
+});
+
+function filterBills() {
+  if (filterPeriod.value) {
+    router.replace({ query: { ...route.query, period: filterPeriod.value } });
+  } else {
+    const query = { ...route.query };
+    delete query.period;
+    router.replace({ query });
+  }
+}
+
+function clearFilter() {
+  filterPeriod.value = "";
+  filterBills();
+}
+
 async function load() {
   [feeTypes.value, bills.value] = await Promise.all([propertyApi.listFeeTypes(), propertyApi.listBills()]);
 }
@@ -97,5 +128,19 @@ async function generate() {
   await load();
 }
 
-onMounted(load);
+onMounted(() => {
+  if (route.query.period) {
+    filterPeriod.value = route.query.period;
+  }
+  load();
+});
+
+watch(
+  () => route.query.period,
+  (newPeriod) => {
+    if (newPeriod !== undefined) {
+      filterPeriod.value = newPeriod;
+    }
+  }
+);
 </script>

@@ -14,7 +14,7 @@ from .serializers import (
     ReminderSerializer,
     RoomSerializer,
 )
-from .services import create_overdue_reminders, dashboard_stats, generate_bills, pay_bill
+from .services import collection_rate_trend, create_overdue_reminders, dashboard_stats, generate_bills, pay_bill
 
 
 class BuildingViewSet(viewsets.ModelViewSet):
@@ -117,4 +117,5 @@ class ReminderViewSet(viewsets.ModelViewSet):
 def dashboard(request):
     stats = dashboard_stats()
     recent = BillSerializer(stats.pop("recent_bills"), many=True).data
-    return Response({**stats, "recent_bills": recent})
+    trend = collection_rate_trend()
+    return Response({**stats, "recent_bills": recent, "collection_trend": trend})
